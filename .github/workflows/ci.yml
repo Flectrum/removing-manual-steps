@@ -1,0 +1,25 @@
+on: push
+name: Rental Tracker CI
+jobs:
+  build:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: 21
+      - name: Verify Java installation
+        run: java --version
+      - name: Verify Maven version
+        run: mvn --version
+      - name: Build application
+        run: mvn clean package
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/

@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RentalRepositoryImpl.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">rental-tracker</a> &gt; <a href="index.source.html" class="el_package">tech.kood.rentaltracker.repository.impl</a> &gt; <span class="el_source">RentalRepositoryImpl.java</span></div><h1>RentalRepositoryImpl.java</h1><pre class="source lang-java linenums">package tech.kood.rentaltracker.repository.impl;
+
+import tech.kood.rentaltracker.enums.RentalStatus;
+import tech.kood.rentaltracker.exception.DatabaseExceptionHandler;
+import tech.kood.rentaltracker.exception.EntityNotFoundException;
+import tech.kood.rentaltracker.exception.MappingException;
+import tech.kood.rentaltracker.model.Item;
+import tech.kood.rentaltracker.model.Rental;
+import tech.kood.rentaltracker.model.User;
+import tech.kood.rentaltracker.repository.RentalRepository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import static tech.kood.rentaltracker.util.DateTimeUtils.FORMATTER;
+
+public class RentalRepositoryImpl implements RentalRepository {
+    private final Connection connection;
+
+<span class="fc" id="L25">    public RentalRepositoryImpl(Connection connection) {</span>
+<span class="fc" id="L26">        this.connection = connection;</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public void save(Rental rental) {
+<span class="fc" id="L31">        try (PreparedStatement statement = connection.prepareStatement(</span>
+                &quot;INSERT INTO rentals(item_id, renter_id, start_time, end_time) &quot; +
+                        &quot;values (?,?,?,?)&quot;)) {
+<span class="fc" id="L34">            statement.setInt(1, rental.getItem().getId());</span>
+<span class="fc" id="L35">            statement.setInt(2, rental.getUser().getId());</span>
+<span class="fc" id="L36">            statement.setString(3, rental.getStartTime().format(FORMATTER));</span>
+<span class="fc" id="L37">            statement.setString(4, rental.getEndTime().format(FORMATTER));</span>
+<span class="fc" id="L38">            statement.executeUpdate();</span>
+<span class="fc" id="L39">        } catch (SQLException e) {</span>
+<span class="fc" id="L40">            throw DatabaseExceptionHandler.handle(e, &quot;Error occurred while saving rental&quot;);</span>
+<span class="fc" id="L41">        }</span>
+<span class="fc" id="L42">    }</span>
+
+    @Override
+    public void update(Rental rental) {
+<span class="fc" id="L46">        try (PreparedStatement statement = connection.prepareStatement(</span>
+                &quot;UPDATE rentals &quot; +
+                        &quot;SET returned_at = ?,&quot; +
+                        &quot;status = ? &quot; +
+                        &quot;WHERE rental_id = ?&quot;)) {
+<span class="fc" id="L51">            statement.setString(1, rental.getReturnedAt().format(FORMATTER));</span>
+<span class="fc" id="L52">            statement.setString(2, toDbStatus(rental.getStatus()));</span>
+<span class="fc" id="L53">            statement.setInt(3, rental.getId());</span>
+<span class="fc" id="L54">            int updatedRows = statement.executeUpdate();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            if (updatedRows == 0) {</span>
+<span class="fc" id="L56">                throw new EntityNotFoundException(&quot;Rental with ID &quot; + rental.getId() + &quot; not found&quot;);</span>
+            }
+<span class="fc" id="L58">        } catch (SQLException e) {</span>
+<span class="fc" id="L59">            throw DatabaseExceptionHandler.handle(e, &quot;Error occurred while updating rental's data &quot;);</span>
+<span class="fc" id="L60">        }</span>
+<span class="fc" id="L61">    }</span>
+
+//    @Override
+//    public Rental findById(int id) {
+//        try (PreparedStatement statement = connection.prepareStatement(
+//                &quot;SELECT r.id, renter_id, r.item_id, i.item_name, u.username, start_time, end_time, returned_at, r.status FROM rentals as r &quot;
+//                        +
+//                        &quot;JOIN users as u ON r.renter_id = u.id &quot; +
+//                        &quot;JOIN listed_items as i ON r.item_id = i.item_id &quot; +
+//                        &quot;where r.id = ?&quot;)) {
+//            statement.setInt(1, id);
+//            try (ResultSet resultSet = statement.executeQuery()) {
+//                if (resultSet.next()) {
+//                    String returnedAt = resultSet.getString(&quot;returned_at&quot;);
+//                    LocalDateTime returnedTime = returnedAt == null ? null : LocalDateTime.parse(returnedAt, FORMATTER);
+//                    return new Rental(
+//                            resultSet.getInt(&quot;id&quot;),
+//                            new Item(
+//                                    resultSet.getInt(&quot;item_id&quot;),
+//                                    resultSet.getString(&quot;item_name&quot;)),
+//                            new User(
+//                                    resultSet.getInt(&quot;renter_id&quot;),
+//                                    resultSet.getString(&quot;username&quot;)),
+//                            LocalDateTime.parse(resultSet.getString(&quot;start_time&quot;), FORMATTER),
+//                            LocalDateTime.parse(resultSet.getString(&quot;end_time&quot;), FORMATTER),
+//                            returnedTime,
+//                            Enum.valueOf(RentalStatus.class, resultSet.getString(&quot;status&quot;)));
+//                }
+//            }
+//        } catch (SQLException e) {
+//
+//            throw new RuntimeException(&quot;Error occurred while finding rental by id: &quot;, e);
+//        }
+//        return null;
+//    }
+
+    @Override
+    public List&lt;Rental&gt; findAll() {
+<span class="fc" id="L99">        List&lt;Rental&gt; rentals = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L100">        try (PreparedStatement statement = connection.prepareStatement(</span>
+                &quot;SELECT rental_id, renter_id, r.item_id, i.item_name, u.username, start_time, end_time, returned_at, r.status FROM rentals as r &quot;
+                        +
+                        &quot;JOIN users as u ON r.renter_id = u.id &quot; +
+                        &quot;JOIN listed_items as i ON r.item_id = i.item_id&quot;)) {
+<span class="fc" id="L105">            extractRentalsFromStatement(rentals, statement);</span>
+<span class="fc" id="L106">        } catch (SQLException e) {</span>
+<span class="fc" id="L107">            throw DatabaseExceptionHandler.handle(e, &quot;Error occurred while loading all rentals from database&quot;);</span>
+<span class="fc" id="L108">        }</span>
+<span class="fc" id="L109">        return rentals;</span>
+    }
+
+    @Override
+    public List&lt;Rental&gt; findByStatus(RentalStatus status) {
+<span class="fc" id="L114">        List&lt;Rental&gt; rentals = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L115">        try (PreparedStatement statement = connection.prepareStatement(</span>
+                &quot;SELECT r.rental_id, renter_id, r.item_id, i.item_name, u.username, start_time, end_time, returned_at, r.status FROM rentals as r &quot;
+                        +
+                        &quot;JOIN users as u ON r.renter_id = u.id &quot; +
+                        &quot;JOIN listed_items as i ON r.item_id = i.item_id &quot; +
+                        &quot;WHERE r.status = ?&quot;)) {
+<span class="fc" id="L121">            statement.setString(1, toDbStatus(status));</span>
+<span class="fc" id="L122">            extractRentalsFromStatement(rentals, statement);</span>
+<span class="fc" id="L123">        } catch (SQLException e) {</span>
+<span class="fc" id="L124">            throw DatabaseExceptionHandler.handle(e, &quot;Error occurred while loading rentals with status &quot; + status.toString());</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">        return rentals;</span>
+    }
+
+    private void extractRentalsFromStatement(List&lt;Rental&gt; rentals, PreparedStatement statement) throws SQLException {
+<span class="fc" id="L130">        try (ResultSet resultSet = statement.executeQuery()) {</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            while (resultSet.next()) {</span>
+                try {
+<span class="fc" id="L133">                    String returnedAt = resultSet.getString(&quot;returned_at&quot;);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                    LocalDateTime returnedTime = returnedAt == null ? null : LocalDateTime.parse(returnedAt, FORMATTER);</span>
+<span class="fc" id="L135">                    Rental rental = new Rental(</span>
+<span class="fc" id="L136">                            resultSet.getInt(&quot;rental_id&quot;),</span>
+                            new Item(
+<span class="fc" id="L138">                                    resultSet.getInt(&quot;item_id&quot;),</span>
+<span class="fc" id="L139">                                    resultSet.getString(&quot;item_name&quot;)),</span>
+                            new User(
+<span class="fc" id="L141">                                    resultSet.getInt(&quot;renter_id&quot;),</span>
+<span class="fc" id="L142">                                    resultSet.getString(&quot;username&quot;)),</span>
+<span class="fc" id="L143">                            LocalDateTime.parse(resultSet.getString(&quot;start_time&quot;), FORMATTER),</span>
+<span class="fc" id="L144">                            LocalDateTime.parse(resultSet.getString(&quot;end_time&quot;), FORMATTER),</span>
+                            returnedTime,
+<span class="fc" id="L146">                            fromDbStatus(resultSet.getString(&quot;status&quot;)));</span>
+<span class="fc" id="L147">                    rentals.add(rental);</span>
+<span class="fc" id="L148">                } catch (RuntimeException e) {</span>
+<span class="fc" id="L149">                    throw new MappingException(&quot;Failed to map rental from database&quot;, e);</span>
+<span class="fc" id="L150">                }</span>
+            }
+        }
+<span class="fc" id="L153">    }</span>
+
+    @Override
+    public boolean hasActiveRental(int itemId) {
+<span class="fc" id="L157">        String query = &quot;SELECT 1 FROM rentals WHERE item_id = ? AND status = ? LIMIT 1&quot;;</span>
+<span class="fc" id="L158">        try (PreparedStatement statement = connection.prepareStatement(query)) {</span>
+<span class="fc" id="L159">            statement.setInt(1, itemId);</span>
+<span class="fc" id="L160">            statement.setString(2, toDbStatus(RentalStatus.ACTIVE));</span>
+<span class="fc" id="L161">            try (ResultSet resultSet = statement.executeQuery()) {</span>
+<span class="fc" id="L162">                return resultSet.next();</span>
+            }
+<span class="fc" id="L164">        } catch (SQLException e) {</span>
+<span class="fc" id="L165">            throw DatabaseExceptionHandler.handle(e, &quot;Error occurred while checking active rental&quot;);</span>
+        }
+    }
+
+    private String toDbStatus(RentalStatus status) {
+<span class="fc" id="L170">        return status.name().toLowerCase();</span>
+    }
+
+    private RentalStatus fromDbStatus(String dbStatus) {
+<span class="fc" id="L174">        return RentalStatus.valueOf(dbStatus.toUpperCase());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

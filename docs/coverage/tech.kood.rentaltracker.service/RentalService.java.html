@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RentalService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">rental-tracker</a> &gt; <a href="index.source.html" class="el_package">tech.kood.rentaltracker.service</a> &gt; <span class="el_source">RentalService.java</span></div><h1>RentalService.java</h1><pre class="source lang-java linenums">package tech.kood.rentaltracker.service;
+
+import tech.kood.rentaltracker.enums.ItemStatus;
+import tech.kood.rentaltracker.enums.RentalStatus;
+import tech.kood.rentaltracker.exception.DatabaseExceptionHandler;
+import tech.kood.rentaltracker.exception.EntityNotFoundException;
+import tech.kood.rentaltracker.exception.RentalTrackerException;
+import tech.kood.rentaltracker.exception.ValidationException;
+import tech.kood.rentaltracker.model.Item;
+import tech.kood.rentaltracker.model.Rental;
+import tech.kood.rentaltracker.model.User;
+import tech.kood.rentaltracker.repository.ItemRepository;
+import tech.kood.rentaltracker.repository.RentalRepository;
+import tech.kood.rentaltracker.repository.UserRepository;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+public class RentalService {
+    private final Connection connection;
+    private final RentalRepository rentalRepository;
+    private final UserRepository userRepository;
+    private final ItemRepository itemRepository;
+
+<span class="fc" id="L29">    public RentalService(Connection connection, RentalRepository rentalRepository, UserRepository userRepository, ItemRepository itemRepository) {</span>
+<span class="fc" id="L30">        this.connection = connection;</span>
+<span class="fc" id="L31">        this.rentalRepository = rentalRepository;</span>
+<span class="fc" id="L32">        this.userRepository = userRepository;</span>
+<span class="fc" id="L33">        this.itemRepository = itemRepository;</span>
+<span class="fc" id="L34">    }</span>
+
+    public void recordARental(String name, int duration, Item item) {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (duration &lt;= 0) {</span>
+<span class="fc" id="L38">            throw new ValidationException(&quot;Duration must be greater than zero&quot;);</span>
+        }
+<span class="fc" id="L40">        LocalDateTime startTime = LocalDateTime.now();</span>
+<span class="fc" id="L41">        LocalDateTime endTime = startTime.plusDays(duration);</span>
+        try {
+<span class="fc" id="L43">            connection.setAutoCommit(false);</span>
+<span class="fc" id="L44">            Optional&lt;User&gt; optionalUser = userRepository.findByName(name);</span>
+<span class="fc" id="L45">            User user = optionalUser.orElseGet(() -&gt; userRepository.save(new User(name)));</span>
+<span class="fc" id="L46">            Rental rental = new Rental(item, user, startTime,</span>
+                    endTime);
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (item.getStatus().canTransitionTo(ItemStatus.RENTED)) {</span>
+<span class="fc" id="L49">                item.setStatus(ItemStatus.RENTED);</span>
+            } else {
+<span class="fc" id="L51">                throw new ValidationException(&quot;Can't change status to RENTED&quot;);</span>
+            }
+
+<span class="fc" id="L54">            itemRepository.update(item);</span>
+<span class="fc" id="L55">            rentalRepository.save(rental);</span>
+
+<span class="fc" id="L57">            connection.commit();</span>
+<span class="fc" id="L58">        } catch (SQLException | RentalTrackerException e) {</span>
+<span class="fc" id="L59">            rollback(e);</span>
+<span class="fc" id="L60">            throw handleException(e);</span>
+        } finally {
+            try {
+<span class="fc" id="L63">                connection.setAutoCommit(true);</span>
+<span class="fc" id="L64">            } catch (SQLException e) {</span>
+<span class="fc" id="L65">                throw handleException(e);</span>
+<span class="fc" id="L66">            }</span>
+        }
+<span class="fc" id="L68">    }</span>
+
+    public void confirmAReturn(Rental rental) {
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (rental.getStatus() == RentalStatus.ACTIVE) {</span>
+<span class="fc" id="L72">            Optional&lt;Item&gt; item = itemRepository.findById(rental.getItem().getId());</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (item.isPresent()) {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (item.get().getStatus() != ItemStatus.UNLISTED) {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                    if (item.get().getStatus() == ItemStatus.RENTED) {</span>
+<span class="fc" id="L76">                        item.get().setStatus(ItemStatus.AVAILABLE);</span>
+                    } else {
+<span class="fc" id="L78">                        throw new ValidationException(&quot;Item status is already 'Available'&quot;);</span>
+                    }
+                }
+                try {
+<span class="fc" id="L82">                    connection.setAutoCommit(false);</span>
+<span class="fc" id="L83">                    itemRepository.update(item.get());</span>
+<span class="fc" id="L84">                    rental.setStatus(RentalStatus.CLOSED);</span>
+<span class="fc" id="L85">                    rental.setReturnedAt(LocalDateTime.now());</span>
+<span class="fc" id="L86">                    rentalRepository.update(rental);</span>
+<span class="fc" id="L87">                    connection.commit();</span>
+<span class="fc" id="L88">                } catch (SQLException | RentalTrackerException e) {</span>
+<span class="fc" id="L89">                    rollback(e);</span>
+<span class="fc" id="L90">                    throw handleException(e);</span>
+                } finally {
+                    try {
+<span class="fc" id="L93">                        connection.setAutoCommit(true);</span>
+<span class="fc" id="L94">                    } catch (SQLException e) {</span>
+<span class="fc" id="L95">                        throw handleException(e);</span>
+<span class="fc" id="L96">                    }</span>
+<span class="fc" id="L97">                }</span>
+            } else {
+<span class="fc" id="L99">                throw new EntityNotFoundException(&quot;Item not found&quot;);</span>
+            }
+<span class="fc" id="L101">        } else {</span>
+<span class="fc" id="L102">            throw new ValidationException(&quot;Rental is not active&quot;);</span>
+        }
+<span class="fc" id="L104">    }</span>
+
+    public List&lt;Rental&gt; findAllActiveRentals() {
+<span class="fc" id="L107">        return rentalRepository.findByStatus(RentalStatus.ACTIVE);</span>
+    }
+
+    public List&lt;Rental&gt; findAllActiveRentalsSortedByDueDate() {
+<span class="fc" id="L111">        List&lt;Rental&gt; list = findAllActiveRentals();</span>
+<span class="fc" id="L112">        list.sort(Comparator.comparing(Rental::getEndTime));</span>
+<span class="fc" id="L113">        return list;</span>
+    }
+
+    private void rollback(Exception e) {
+        try {
+<span class="fc" id="L118">            connection.rollback();</span>
+<span class="fc" id="L119">        } catch (SQLException ex) {</span>
+<span class="fc" id="L120">            e.addSuppressed(ex);</span>
+<span class="fc" id="L121">        }</span>
+<span class="fc" id="L122">    }</span>
+
+    private RuntimeException handleException(Exception e) {
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (e instanceof SQLException) {</span>
+<span class="fc" id="L126">            return DatabaseExceptionHandler.handle((SQLException) e, e.getMessage());</span>
+        }
+<span class="fc" id="L128">        return (RuntimeException) e;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

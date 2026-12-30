@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Rental.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">rental-tracker</a> &gt; <a href="index.source.html" class="el_package">tech.kood.rentaltracker.model</a> &gt; <span class="el_source">Rental.java</span></div><h1>Rental.java</h1><pre class="source lang-java linenums">package tech.kood.rentaltracker.model;
+
+import tech.kood.rentaltracker.enums.RentalStatus;
+
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+
+public class Rental {
+    private int id;
+    private Item item;
+    private User user;
+    private LocalDateTime startTime;
+    private LocalDateTime endTime;
+    private LocalDateTime returnedAt;
+    private RentalStatus status;
+
+<span class="fc" id="L17">    public Rental(Item item, User user, LocalDateTime startTime, LocalDateTime endTime) {</span>
+<span class="fc" id="L18">        this.item = item;</span>
+<span class="fc" id="L19">        this.user = user;</span>
+<span class="fc" id="L20">        this.startTime = startTime;</span>
+<span class="fc" id="L21">        this.endTime = endTime;</span>
+<span class="fc" id="L22">    }</span>
+
+<span class="fc" id="L24">    public Rental(Item item, User user, LocalDateTime startTime, LocalDateTime endTime, LocalDateTime returnedAt, RentalStatus status) {</span>
+<span class="fc" id="L25">        this.item = item;</span>
+<span class="fc" id="L26">        this.user = user;</span>
+<span class="fc" id="L27">        this.startTime = startTime;</span>
+<span class="fc" id="L28">        this.endTime = endTime;</span>
+<span class="fc" id="L29">        this.returnedAt = returnedAt;</span>
+<span class="fc" id="L30">        this.status = status;</span>
+<span class="fc" id="L31">    }</span>
+
+<span class="fc" id="L33">    public Rental(int id, Item item, User user, LocalDateTime startTime, LocalDateTime endTime, LocalDateTime returnedAt, RentalStatus status) {</span>
+<span class="fc" id="L34">        this.id = id;</span>
+<span class="fc" id="L35">        this.item = item;</span>
+<span class="fc" id="L36">        this.user = user;</span>
+<span class="fc" id="L37">        this.startTime = startTime;</span>
+<span class="fc" id="L38">        this.endTime = endTime;</span>
+<span class="fc" id="L39">        this.returnedAt = returnedAt;</span>
+<span class="fc" id="L40">        this.status = status;</span>
+<span class="fc" id="L41">    }</span>
+
+    public int getId() {
+<span class="fc" id="L44">        return id;</span>
+    }
+
+    public Item getItem() {
+<span class="fc" id="L48">        return item;</span>
+    }
+
+    public User getUser() {
+<span class="fc" id="L52">        return user;</span>
+    }
+
+    public LocalDateTime getStartTime() {
+<span class="fc" id="L56">        return startTime;</span>
+    }
+
+    public LocalDateTime getEndTime() {
+<span class="fc" id="L60">        return endTime;</span>
+    }
+
+    public LocalDateTime getReturnedAt() {
+<span class="fc" id="L64">        return returnedAt;</span>
+    }
+
+    public void setReturnedAt(LocalDateTime returnedAt) {
+<span class="fc" id="L68">        this.returnedAt = returnedAt;</span>
+<span class="fc" id="L69">    }</span>
+
+    public RentalStatus getStatus() {
+<span class="fc" id="L72">        return status;</span>
+    }
+
+    public void setStatus(RentalStatus status) {
+<span class="fc" id="L76">        this.status = status;</span>
+<span class="fc" id="L77">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

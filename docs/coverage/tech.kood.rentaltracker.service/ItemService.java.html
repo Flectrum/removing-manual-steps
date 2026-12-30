@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ItemService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">rental-tracker</a> &gt; <a href="index.source.html" class="el_package">tech.kood.rentaltracker.service</a> &gt; <span class="el_source">ItemService.java</span></div><h1>ItemService.java</h1><pre class="source lang-java linenums">package tech.kood.rentaltracker.service;
+
+import tech.kood.rentaltracker.enums.ItemStatus;
+import tech.kood.rentaltracker.exception.EntityNotFoundException;
+import tech.kood.rentaltracker.exception.ValidationException;
+import tech.kood.rentaltracker.model.Item;
+import tech.kood.rentaltracker.repository.ItemRepository;
+import tech.kood.rentaltracker.model.User;
+import tech.kood.rentaltracker.repository.RentalRepository;
+import java.util.List;
+
+public class ItemService {
+    private final ItemRepository itemRepository;
+    private final RentalRepository rentalRepository;
+
+<span class="fc" id="L16">    public ItemService(ItemRepository itemRepository, RentalRepository rentalRepository) {</span>
+<span class="fc" id="L17">        this.itemRepository = itemRepository;</span>
+<span class="fc" id="L18">        this.rentalRepository = rentalRepository;</span>
+<span class="fc" id="L19">    }</span>
+
+    public void delist(int itemId) {
+<span class="fc" id="L22">        Item item = getItem(itemId);</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (!item.getStatus().canTransitionTo(ItemStatus.UNLISTED)) {</span>
+<span class="fc" id="L24">            throw new ValidationException(&quot;Item is already unlisted&quot;);</span>
+        }
+
+<span class="fc" id="L27">        item.setStatus(ItemStatus.UNLISTED);</span>
+<span class="fc" id="L28">        itemRepository.update(item);</span>
+<span class="fc" id="L29">    }</span>
+
+    public void relist(int itemId) {
+<span class="fc" id="L32">        Item item = getItem(itemId);</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (!item.getStatus().canTransitionTo(ItemStatus.AVAILABLE)) {</span>
+<span class="fc" id="L34">            throw new ValidationException(&quot;Item is already available&quot;);</span>
+        }
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (rentalRepository.hasActiveRental(itemId)) {</span>
+<span class="fc" id="L37">            throw new ValidationException(&quot;Item has an active rental and cannot be relisted&quot;);</span>
+        }
+<span class="fc" id="L39">        item.setStatus(ItemStatus.AVAILABLE);</span>
+<span class="fc" id="L40">        itemRepository.update(item);</span>
+<span class="fc" id="L41">    }</span>
+
+    public void listItem(User owner, String name, String description, int costPerDay) {
+<span class="fc" id="L44">        Item item = new Item(owner, name, description, costPerDay);</span>
+<span class="fc" id="L45">        item.setStatus(ItemStatus.AVAILABLE);</span>
+<span class="fc" id="L46">        itemRepository.save(item);</span>
+<span class="fc" id="L47">    }</span>
+
+    public List&lt;Item&gt; getInventory(User owner) {
+<span class="fc" id="L50">        return itemRepository.findByOwner(owner.getId());</span>
+    }
+
+    public Item getItem(int itemId) {
+<span class="fc" id="L54">        return itemRepository.findById(itemId).orElseThrow(() -&gt; new EntityNotFoundException(&quot;Item not found&quot;));</span>
+    }
+
+    public List&lt;Item&gt; findAllAvailableItems() {
+<span class="fc" id="L58">        return itemRepository.findByStatus(ItemStatus.AVAILABLE);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
