@@ -1,8 +1,13 @@
 package tech.kood.rentaltracker;
 
+import static tech.kood.rentaltracker.util.DateTimeUtils.FORMATTER;
+
+import java.sql.Connection;
+import java.util.List;
+import java.util.Scanner;
+
 import tech.kood.rentaltracker.enums.ItemStatus;
 import tech.kood.rentaltracker.exception.RentalTrackerException;
-import tech.kood.rentaltracker.exception.ValidationException;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.Rental;
@@ -18,12 +23,6 @@ import tech.kood.rentaltracker.service.ItemService;
 import tech.kood.rentaltracker.service.RentalService;
 import tech.kood.rentaltracker.service.UserService;
 
-import java.sql.Connection;
-import java.util.List;
-import java.util.Scanner;
-
-import static tech.kood.rentaltracker.util.DateTimeUtils.FORMATTER;
-
 public class Menu {
     private final Scanner scanner;
     private final RentalService rentalService;
@@ -33,7 +32,6 @@ public class Menu {
     private boolean isPrev = false;
     private boolean isNext = false;
     private User currentUser;
-
 
     public Menu(DatabaseConnection databaseConnection, Scanner scanner) {
         this.scanner = scanner;
@@ -46,7 +44,6 @@ public class Menu {
         rentalService = new RentalService(connection, rentalRepository, itemRepository);
     }
 
-
     public void authenticateUser() {
         boolean isAuthenticated = false;
         while (!isAuthenticated) {
@@ -57,52 +54,47 @@ public class Menu {
                 System.out.println("2) Register");
                 System.out.print("> ");
                 int choice = getIntegerInput();
-            switch (choice) {
-                case 1 -> isAuthenticated = login();
-                case 2 -> isAuthenticated = register();
-                default -> System.out.println("Invalid option. Use 1, 2");
-            }
+                switch (choice) {
+                    case 1 -> isAuthenticated = login();
+                    case 2 -> isAuthenticated = register();
+                    default -> System.out.println("Invalid option. Use 1, 2");
+                }
             } catch (NumberFormatException e) {
                 System.out.println("Invalid input. Please enter a number");
             }
         }
-            displayMenu();
+        displayMenu();
     }
 
     private boolean register() {
-        while (true) {
-            try {
-                System.out.print("Enter Username: ");
-                String username = scanner.nextLine();
-                System.out.print("Enter password: ");
-                String password = scanner.nextLine();
-                currentUser = userService.register(username, password);
-            } catch (ValidationException e) {
-                System.out.println(e.getMessage());
-                continue;
-            }
+        System.out.print("Enter Username: ");
+        String username = scanner.nextLine();
+        System.out.print("Enter password: ");
+        String password = scanner.nextLine();
+        try {
+            currentUser = userService.register(username, password);
             System.out.println("Registered successfully");
-            break;
+            return true;
+        } catch (RentalTrackerException e) {
+            System.out.println(e.getMessage());
+            return false;
         }
-        return true;
     }
 
-    private boolean login () {
-        while (true) {
-            try {
-                System.out.print("Enter Username: ");
-                String username = scanner.nextLine();
-                System.out.print("Enter password: ");
-                String password = scanner.nextLine();
-                currentUser = userService.login(username, password);
-            } catch (ValidationException e) {
-                System.out.println(e.getMessage());
-                continue;
-            }
-            System.out.println("Log in successfully");
-            break;
+    private boolean login() {
+        System.out.print("Enter Username: ");
+        String username = scanner.nextLine();
+        System.out.print("Enter password: ");
+        String password = scanner.nextLine();
+        try {
+            currentUser = userService.login(username, password);
+            System.out.println("Logged in successfully");
+            return true;
+        } catch (RentalTrackerException e) {
+            System.out.println(e.getMessage());
+            return false;
         }
-        return true;
+
     }
 
     public void displayMenu() {
@@ -111,7 +103,6 @@ public class Menu {
             isRunning = handleMenuSelection(isRunning);
         }
     }
-
 
     private boolean handleMenuSelection(boolean isRunning) {
         printMainMenu();
@@ -128,7 +119,6 @@ public class Menu {
         return isRunning;
     }
 
-
     private boolean switchMenuSection(boolean isRunning, int userResponse) {
         switch (userResponse) {
             case 1 -> listAnItem();
@@ -141,10 +131,8 @@ public class Menu {
         return isRunning;
     }
 
-
     public void listAnItem() {
         System.out.println("\n=== LIST AN ITEM ===");
-
         String itemName = getNameFromInput();
         String itemDescription = getItemDescription();
         System.out.print("Enter cost per day: ");
@@ -196,7 +184,8 @@ public class Menu {
                 printMyInventorySection(items, currentList, pagination, index);
                 try {
                     Integer choice = getIntegerFromUser();
-                    if (choice == null) return;
+                    if (choice == null)
+                        return;
                     index = handlePageNavigation(choice, index);
 
                     if (isChoiceInRange(choice, currentList)) {
@@ -216,7 +205,8 @@ public class Menu {
 
     }
 
-    private void printMyInventorySection(List<Item> items, List<Item> currentList, Pagination<Item> pagination, int index) {
+    private void printMyInventorySection(List<Item> items, List<Item> currentList, Pagination<Item> pagination,
+            int index) {
         System.out.println("\n=== MY INVENTORY ===");
         if (items.isEmpty()) {
             System.out.println("You have no items listed.");
@@ -231,7 +221,8 @@ public class Menu {
         System.out.println(lastNum + 1 + ") " + "Back to menu");
     }
 
-    private void printInventoryWithPageNavigation(List<Item> currentList, Pagination<Item> pagination, int index, List<Item> items) {
+    private void printInventoryWithPageNavigation(List<Item> currentList, Pagination<Item> pagination, int index,
+            List<Item> items) {
         for (int i = 0; i < currentList.size(); i++) {
             System.out.println(i + 1 + ") " + currentList.get(i).getName()
                     + " " + currentList.get(i).getStatus().toString().toLowerCase());
@@ -303,7 +294,8 @@ public class Menu {
                 printRecordARentalSection(items, currentList, pagination, index);
                 try {
                     Integer choice = getIntegerFromUser();
-                    if (choice == null) return;
+                    if (choice == null)
+                        return;
                     index = handlePageNavigation(choice, index);
                     if (isChoiceInRange(choice, currentList)) {
                         Item item = currentList.get(choice - 1);
@@ -344,7 +336,8 @@ public class Menu {
         System.out.println("Item successfully rented");
     }
 
-    private void printRecordARentalSection(List<Item> items, List<Item> currentList, Pagination<Item> pagination, int index) {
+    private void printRecordARentalSection(List<Item> items, List<Item> currentList, Pagination<Item> pagination,
+            int index) {
         System.out.println("\n=== Listings === ");
         if (items.isEmpty()) {
             System.out.println("There are no available items at the moment");
@@ -361,10 +354,12 @@ public class Menu {
         System.out.println("2) Back to list");
     }
 
-    private void printAvailableItemsWithPageNavigation(List<Item> currentList, Pagination<Item> pagination, int index, List<Item> items) {
+    private void printAvailableItemsWithPageNavigation(List<Item> currentList, Pagination<Item> pagination, int index,
+            List<Item> items) {
         for (int i = 0; i < currentList.size(); i++) {
             System.out.println(i + 1 + ") " + currentList.get(i).getName()
-                    + " " + currentList.get(i).getCostPerDay() + "/day" + " " + currentList.get(i).getOwner().getName());
+                    + " " + currentList.get(i).getCostPerDay() + "/day" + " "
+                    + currentList.get(i).getOwner().getName());
         }
 
         lastNum = currentList.size();
@@ -398,10 +393,11 @@ public class Menu {
                 printConfirmAReturnSection(rentals, currentList, pagination, index);
                 try {
                     Integer choice = getIntegerFromUser();
-                    if (choice == null) return;
+                    if (choice == null)
+                        return;
                     index = handlePageNavigation(choice, index);
                     if (isChoiceInRange(choice, currentList)) {
-                        Rental rental = rentalService.findById(choice);
+                        Rental rental = rentalService.findById(currentList.get(choice - 1).getId());
                         while (true) {
                             try {
                                 printRentalDetailsWithConfirmAReturnOptions(rental);
@@ -442,7 +438,8 @@ public class Menu {
         System.out.println("2) Back to list");
     }
 
-    private void printConfirmAReturnSection(List<Rental> rentals, List<Rental> currentList, Pagination<Rental> pagination, int index) {
+    private void printConfirmAReturnSection(List<Rental> rentals, List<Rental> currentList,
+            Pagination<Rental> pagination, int index) {
         System.out.println("\n=== Confirm a return ===");
         if (rentals.isEmpty()) {
             System.out.println("There are no active rentals at the moment");
@@ -452,7 +449,8 @@ public class Menu {
         printBackToMenuOption();
     }
 
-    private void printRentalsWithPageNavigation(List<Rental> currentList, Pagination<Rental> pagination, int index, List<Rental> rentals) {
+    private void printRentalsWithPageNavigation(List<Rental> currentList, Pagination<Rental> pagination, int index,
+            List<Rental> rentals) {
         for (int i = 0; i < currentList.size(); i++) {
             Rental rental = currentList.get(i);
             System.out.println(

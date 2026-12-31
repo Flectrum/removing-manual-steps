@@ -14,11 +14,12 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
+import tech.kood.rentaltracker.TestUsers;
 import tech.kood.rentaltracker.enums.ItemStatus;
 import tech.kood.rentaltracker.exception.EntityNotFoundException;
 import tech.kood.rentaltracker.exception.MappingException;
 import tech.kood.rentaltracker.exception.PersistenceException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.User;
@@ -39,15 +40,16 @@ public class ItemRepositoryImplTest {
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         databaseConnection.initializeDatabase();
         connection = databaseConnection.getConnection();
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
         Item item = new Item(ownerFromDb, "item", "description", 5);
         item.setStatus(ItemStatus.AVAILABLE);
@@ -58,6 +60,7 @@ public class ItemRepositoryImplTest {
     @AfterEach
     void clean() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test

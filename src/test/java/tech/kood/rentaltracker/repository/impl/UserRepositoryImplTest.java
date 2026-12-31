@@ -18,9 +18,11 @@ import org.sqlite.SQLiteException;
 
 import tech.kood.rentaltracker.exception.PersistenceException;
 import tech.kood.rentaltracker.exception.ConstraintViolationException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.User;
 import java.sql.PreparedStatement;
+import tech.kood.rentaltracker.TestUsers;
 
 public class UserRepositoryImplTest {
 
@@ -32,6 +34,7 @@ public class UserRepositoryImplTest {
     @BeforeEach
     void setUp() {
         Path dbFile = tempDir.resolve("test.db");
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         db = new DatabaseConnection("jdbc:sqlite:" + dbFile.toString());
         db.connect();
         db.initializeDatabase();
@@ -42,11 +45,12 @@ public class UserRepositoryImplTest {
     @AfterEach
     void cleanUp() {
         db.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test
     void shouldSaveUserAndReturnGeneratedId() {
-        User user = new User("Alex");
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
         User savedUser = repository.save(user);
         assertTrue(savedUser.getId() > 0);
         assertEquals("Alex", savedUser.getName());
@@ -54,8 +58,9 @@ public class UserRepositoryImplTest {
 
     @Test
     void shouldFindUserByName() {
-        User user = new User("Alex");
-        User firstUser =  repository.save(user);
+
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
+        User firstUser = repository.save(user);
         Optional<User> foundUser = repository.findByName("Alex");
         assertTrue(foundUser.isPresent());
         assertEquals("Alex", foundUser.get().getName());
@@ -70,7 +75,7 @@ public class UserRepositoryImplTest {
 
     @Test
     void shouldReturnTrueWhenUsernameExists() {
-        User user = new User("Alex");
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
         repository.save(user);
         assertTrue(repository.existsByUsername("Alex"));
 
@@ -89,9 +94,9 @@ public class UserRepositoryImplTest {
 
     @Test
     void shouldReturnFirstSavedUser() {
-        User user = new User("Alex");
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
         repository.save(user);
-        User secondUser = new User("David");
+        User secondUser = new User("David", TestUsers.PASSWORD_HASH);
         repository.save(secondUser);
 
         Optional<User> firstUser = repository.findFirstUser();
@@ -102,10 +107,10 @@ public class UserRepositoryImplTest {
 
     @Test
     void shouldThrowExceptionWhenSavingDuplicateUsername() {
-        User user = new User("Alex");
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
         repository.save(user);
 
-        User duplicateUser = new User("Alex");
+        User duplicateUser = new User("Alex", TestUsers.PASSWORD_HASH);
         ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
                 () -> repository.save(duplicateUser));
         assertTrue(exception.getCause() instanceof SQLiteException);
@@ -126,7 +131,7 @@ public class UserRepositoryImplTest {
         try (Statement statement = db.getConnection().createStatement()) {
             statement.execute(sql);
         }
-        User user = new User("Alex");
+        User user = new User("Alex", TestUsers.PASSWORD_HASH);
         PersistenceException exception = assertThrows(PersistenceException.class, () -> repository.save(user));
         assertEquals("ID must be greater than 0", exception.getMessage());
     }
@@ -143,7 +148,7 @@ public class UserRepositoryImplTest {
 
                 }
             };
-            User user = new User("Alex");
+            User user = new User("Alex", TestUsers.PASSWORD_HASH);
             PersistenceException exception = assertThrows(PersistenceException.class,
                     () -> repositoryWithEmptyKeys.save(user));
             assertEquals("ID must be greater than 0", exception.getMessage());
@@ -168,10 +173,37 @@ public class UserRepositoryImplTest {
     }
 
     @Test
-    void shouldThrowPersistenceExceptionWhenCheckingUsernameOnClosedConnection(){
+    void shouldThrowPersistenceExceptionWhenCheckingUsernameOnClosedConnection() {
         db.close();
-        PersistenceException exception = assertThrows(PersistenceException.class, () -> repository.existsByUsername("Alex"));
+        PersistenceException exception = assertThrows(PersistenceException.class,
+                () -> repository.existsByUsername("Alex"));
         assertEquals("Error occurred while finding user with name: Alex", exception.getMessage());
+
+    }
+
+    @Test
+    void shouldFindUserById() {
+        User user = new User("Daniil", TestUsers.PASSWORD_HASH);
+        User savedUser = repository.save(user);
+        Optional<User> foundUser = repository.findById(savedUser.getId());
+        assertTrue(foundUser.isPresent());
+        assertEquals("Daniil", foundUser.get().getName());
+        assertEquals(savedUser.getId(), foundUser.get().getId());
+
+    }
+
+    @Test
+    void shouldReturnEmptyWhenUserIdDoesNotExist() {
+        Optional<User> foundUser = repository.findById(229);
+        assertTrue(foundUser.isEmpty());
+    }
+
+    @Test
+    void shouldThrowPersistenceExceptionWhenFindingUserByIdOnClosedConnection(){
+        db.close();
+        PersistenceException exception = assertThrows(PersistenceException.class,
+                () -> repository.findById(234));
+        assertEquals("Error occurred while finding user by id: 234", exception.getMessage());
 
     }
 

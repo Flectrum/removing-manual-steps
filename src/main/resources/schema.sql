@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT NOT NULL UNIQUE,
-    password TEXT,
+    password TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 

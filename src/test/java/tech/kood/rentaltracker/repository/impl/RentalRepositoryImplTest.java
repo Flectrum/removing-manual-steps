@@ -10,6 +10,7 @@ import tech.kood.rentaltracker.exception.ConstraintViolationException;
 import tech.kood.rentaltracker.exception.EntityNotFoundException;
 import tech.kood.rentaltracker.exception.MappingException;
 import tech.kood.rentaltracker.exception.PersistenceException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.Rental;
@@ -17,6 +18,7 @@ import tech.kood.rentaltracker.model.User;
 import tech.kood.rentaltracker.repository.ItemRepository;
 import tech.kood.rentaltracker.repository.RentalRepository;
 import tech.kood.rentaltracker.repository.UserRepository;
+import tech.kood.rentaltracker.TestUsers;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -42,6 +44,7 @@ class RentalRepositoryImplTest {
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         databaseConnection.initializeDatabase();
@@ -49,9 +52,9 @@ class RentalRepositoryImplTest {
         rentalRepository = new RentalRepositoryImpl(connection);
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
         Item item = new Item(ownerFromDb, "item", "description", 5);
         item.setStatus(ItemStatus.AVAILABLE);
@@ -62,6 +65,7 @@ class RentalRepositoryImplTest {
     @AfterEach
     void clean() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
 
@@ -109,18 +113,24 @@ class RentalRepositoryImplTest {
         LocalDateTime start1 = LocalDateTime.now();
         LocalDateTime end1 = start1.plusDays(2);
         Rental rental1 = new Rental(itemFromDb, renterFromDb, start1, end1);
-        User renterFromDb2 = userRepository.save(new User("Bob"));
-        User ownerFromDb2 = userRepository.save(new User("George"));
+
+
+        User renterFromDb2 = userRepository.save(new User("Bob", TestUsers.PASSWORD_HASH));
+        User ownerFromDb2 = userRepository.save(new User("George", TestUsers.PASSWORD_HASH));
         Item item2 = new Item(ownerFromDb2, "Hammer", "Good hammer", 12);
+
         item2.setStatus(ItemStatus.AVAILABLE);
         itemRepository.save(item2);
         item2 = itemRepository.findById(2).get();
         LocalDateTime start2 = LocalDateTime.now();
         LocalDateTime end2 = start2.plusDays(7);
+
         Rental rental2 = new Rental(item2, renterFromDb2, start2, end2);
-        User renterFromDb3 = userRepository.save(new User("Paul"));
-        User ownerFromDb3 = userRepository.save(new User("Mick"));
+
+        User renterFromDb3 = userRepository.save(new User("Michael", TestUsers.PASSWORD_HASH));
+        User ownerFromDb3 = userRepository.save(new User("Peter", TestUsers.PASSWORD_HASH));
         Item item3 = new Item(ownerFromDb3, "Table", "ordinary table", 8);
+
         item3.setStatus(ItemStatus.AVAILABLE);
         itemRepository.save(item3);
         item3 = itemRepository.findById(3).get();
@@ -151,19 +161,26 @@ class RentalRepositoryImplTest {
         LocalDateTime start1 = LocalDateTime.now();
         LocalDateTime end1 = start1.plusDays(2);
         Rental rental1 = new Rental(itemFromDb, renterFromDb, start1, end1);
-        User renterFromDb2 = userRepository.save(new User("Bob"));
-        User ownerFromDb2 = userRepository.save(new User("George"));
+
+
+        User renterFromDb2 = userRepository.save(new User("Bob", TestUsers.PASSWORD_HASH));
+        User ownerFromDb2 = userRepository.save(new User("George", TestUsers.PASSWORD_HASH));
         Item item2 = new Item(ownerFromDb2, "Hammer", "Good hammer", 12);
+
         item2.setStatus(ItemStatus.AVAILABLE);
         itemRepository.save(item2);
         item2 = itemRepository.findById(2).get();
         int item2Id = item2.getId();
         LocalDateTime start2 = LocalDateTime.now();
         LocalDateTime end2 = start2.plusDays(7);
+
         Rental rental2 = new Rental(item2, renterFromDb2, start2, end2);
-        User renterFromDb3 = userRepository.save(new User("Paul"));
-        User ownerFromDb3 = userRepository.save(new User("Mick"));
+
+        User renterFromDb3 = userRepository.save(new User("Michael", TestUsers.PASSWORD_HASH));
+        User ownerFromDb3 = userRepository.save(new User("Peter", TestUsers.PASSWORD_HASH));
         Item item3 = new Item(ownerFromDb3, "Table", "ordinary table", 8);
+
+
         item3.setStatus(ItemStatus.AVAILABLE);
         itemRepository.save(item3);
         item3 = itemRepository.findById(3).get();

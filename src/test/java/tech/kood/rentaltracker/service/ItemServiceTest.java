@@ -7,7 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.time.LocalDateTime;
-import java.util.Optional;
+import tech.kood.rentaltracker.TestUsers;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import tech.kood.rentaltracker.enums.ItemStatus;
 import tech.kood.rentaltracker.exception.EntityNotFoundException;
 import tech.kood.rentaltracker.exception.ValidationException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.User;
@@ -47,6 +48,7 @@ public class ItemServiceTest {
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         databaseConnection.initializeDatabase();
@@ -54,9 +56,9 @@ public class ItemServiceTest {
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
         rentalRepository = new RentalRepositoryImpl(connection);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
         itemService = new ItemService(itemRepository, rentalRepository);
         Item item = new Item(ownerFromDb, "item", "description", 5);
@@ -68,6 +70,7 @@ public class ItemServiceTest {
     @AfterEach
     void clean() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test
@@ -122,7 +125,7 @@ public class ItemServiceTest {
 
     @Test
     void relistShouldThrowValidationExceptionIfOwnerValidationFails(){
-        User user = new User("NewUser");
+        User user = new User("NewUser", TestUsers.PASSWORD_HASH);
         User userFromDb = userRepository.save(user);
         ValidationException exception = assertThrows(ValidationException.class, ()->
                 itemService.relist(userFromDb, 1));
@@ -132,7 +135,7 @@ public class ItemServiceTest {
 
     @Test
     void delistShouldThrowValidationExceptionIfOwnerValidationFails(){
-        User user = new User("NewUser");
+        User user = new User("NewUser", TestUsers.PASSWORD_HASH);
         User userFromDb = userRepository.save(user);
         ValidationException exception = assertThrows(ValidationException.class, ()->
                 itemService.delist(userFromDb, 1));
@@ -194,7 +197,7 @@ public class ItemServiceTest {
         Item item2 = new Item(ownerFromDb, "item2", "description2", 10);
         item2.setStatus(ItemStatus.UNLISTED);
         itemRepository.save(item2);
-        User user = new User("User2");
+        User user = new User("User2", TestUsers.PASSWORD_HASH);
         userRepository.save(user);
         List<Item> availableItems = itemService.getListings(user);
         assertEquals(1, availableItems.size());

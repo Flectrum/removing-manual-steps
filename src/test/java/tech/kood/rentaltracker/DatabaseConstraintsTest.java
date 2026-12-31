@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteException;
 import tech.kood.rentaltracker.enums.ItemStatus;
 import tech.kood.rentaltracker.enums.RentalStatus;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.Rental;
@@ -39,10 +40,10 @@ public class DatabaseConstraintsTest {
     User renterFromDb;
     Item itemFromDb;
 
-
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         connection = databaseConnection.getConnection();
@@ -50,9 +51,9 @@ public class DatabaseConstraintsTest {
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
         rentalRepository = new RentalRepositoryImpl(connection);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
                 Item item = new Item(ownerFromDb, "item", "description", 5);
         item.setStatus(ItemStatus.AVAILABLE);
@@ -63,19 +64,21 @@ public class DatabaseConstraintsTest {
     @AfterEach
     void clear() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test
     void saveUserWithExistingUsernameThrowsSQLiteException() throws SQLException {
         User user = new User("User");
-        String query = "INSERT INTO users(username) values (?)";
-        try (PreparedStatement statement =
-                     connection.prepareStatement(query)) {
+        String query = "INSERT INTO users(username, password) values(?,?)";
+        try (PreparedStatement statement = connection.prepareStatement(query)) {
             statement.setString(1, user.getName());
+            statement.setString(2, TestUsers.PASSWORD_HASH);
             statement.executeUpdate();
             SQLiteException exception = assertThrows(SQLiteException.class, () -> {
                 try (PreparedStatement statement1 = connection.prepareStatement(query)) {
                     statement1.setString(1, user.getName());
+                    statement1.setString(2, TestUsers.PASSWORD_HASH);
                     statement1.executeUpdate();
                 }
             });
@@ -86,14 +89,15 @@ public class DatabaseConstraintsTest {
     @Test
     void saveUserThrowsSQLiteExceptionIfUsernameIsNull() throws SQLException {
         User user = new User(null);
-        String query = "INSERT INTO users(username) values (?)";
-            SQLiteException exception = assertThrows(SQLiteException.class, () -> {
-                try (PreparedStatement statement1 = connection.prepareStatement(query)) {
-                    statement1.setString(1, user.getName());
-                    statement1.executeUpdate();
-                }
-            });
-            assertEquals(1299, exception.getResultCode().code);
+        String query = "INSERT INTO users(username, password) values(?,?)";
+        SQLiteException exception = assertThrows(SQLiteException.class, () -> {
+            try (PreparedStatement statement1 = connection.prepareStatement(query)) {
+                statement1.setString(1, user.getName());
+                statement1.setString(2, TestUsers.PASSWORD_HASH);
+                statement1.executeUpdate();
+            }
+        });
+        assertEquals(1299, exception.getResultCode().code);
     }
 
     @Test
@@ -116,7 +120,7 @@ public class DatabaseConstraintsTest {
     }
 
     @Test
-    void saveItemMustThrowExceptionWithNonExistingOwner() throws SQLException{
+    void saveItemMustThrowExceptionWithNonExistingOwner() throws SQLException {
         String userName = "User";
         itemFromDb.setOwner(new User(12, userName));
         assertFalse(userRepository.existsByUsername(userName));
@@ -130,11 +134,11 @@ public class DatabaseConstraintsTest {
             statement.setString(5, "available");
             SQLiteException exception = assertThrows(SQLiteException.class, statement::executeUpdate);
             assertEquals(787, exception.getResultCode().code);
-            }
+        }
     }
 
     @Test
-    void saveItemMustThrowExceptionIfItemNameIsNull() throws SQLException{
+    void saveItemMustThrowExceptionIfItemNameIsNull() throws SQLException {
         itemFromDb.setName(null);
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO listed_items (owner_id, item_name, description, cost_per_day, status) " +
@@ -150,7 +154,7 @@ public class DatabaseConstraintsTest {
     }
 
     @Test
-    void saveItemMustThrowExceptionIfItemDescriptionIsNull() throws SQLException{
+    void saveItemMustThrowExceptionIfItemDescriptionIsNull() throws SQLException {
         itemFromDb.setDescription(null);
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO listed_items (owner_id, item_name, description, cost_per_day, status) " +
@@ -180,13 +184,11 @@ public class DatabaseConstraintsTest {
         }
     }
 
-
-
     @Test
     void saveRentalMustThrowExceptionWithNonExistingRenter() throws SQLException {
         LocalDateTime start = LocalDateTime.now();
         LocalDateTime end = start.plusDays(2);
-        User nonExistingRenter = new User(12,"User");
+        User nonExistingRenter = new User(12, "User");
         Rental rental = new Rental(itemFromDb, nonExistingRenter, start, end);
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO rentals(item_id, renter_id, start_time, end_time) " +
@@ -220,7 +222,17 @@ public class DatabaseConstraintsTest {
         }
     }
 
-
-
-
+    @Test
+    void saveUserWithNullPasswordThrowSQLiteException() {
+        User user = new User("user");
+        String query = "INSERT INTO users(username, password) values(?,?)";
+        SQLiteException exception = assertThrows(SQLiteException.class, () -> {
+            try (PreparedStatement statement1 = connection.prepareStatement(query)) {
+                statement1.setString(1, user.getName());
+                statement1.setString(2, null);
+                statement1.executeUpdate();
+            }
+        });
+        assertEquals(1299, exception.getResultCode().code);
+    }
 }

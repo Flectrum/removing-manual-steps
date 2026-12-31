@@ -11,6 +11,7 @@ import tech.kood.rentaltracker.exception.EntityNotFoundException;
 import tech.kood.rentaltracker.exception.PersistenceException;
 import tech.kood.rentaltracker.exception.RentalTrackerException;
 import tech.kood.rentaltracker.exception.ValidationException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.Rental;
@@ -21,6 +22,7 @@ import tech.kood.rentaltracker.repository.UserRepository;
 import tech.kood.rentaltracker.repository.impl.ItemRepositoryImpl;
 import tech.kood.rentaltracker.repository.impl.RentalRepositoryImpl;
 import tech.kood.rentaltracker.repository.impl.UserRepositoryImpl;
+import tech.kood.rentaltracker.TestUsers;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -51,6 +53,7 @@ class RentalServiceTest {
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         databaseConnection.initializeDatabase();
@@ -59,9 +62,9 @@ class RentalServiceTest {
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
         rentalService = new RentalService(connection, rentalRepository, itemRepository);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
         itemService = new ItemService(itemRepository, rentalRepository);
         Item item = new Item(ownerFromDb, "item", "description", 5);
@@ -73,6 +76,7 @@ class RentalServiceTest {
     @AfterEach
     void clean() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test
@@ -108,7 +112,7 @@ class RentalServiceTest {
     @DisplayName("recordARental Should Reuse Existing User")
     void recordARentalShouldReuseExistingUser() {
         String userName = "Bob";
-        userRepository.save(new User(userName));
+        userRepository.save(new User(userName, TestUsers.PASSWORD_HASH));
         Optional<User> user = userRepository.findByName("Bob");
         assertTrue(user.isPresent());
         rentalService.recordARental(user.get(), 2, itemFromDb.getId());

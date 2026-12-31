@@ -5,7 +5,6 @@ import java.util.Optional;
 
 import com.password4j.Password;
 
-import tech.kood.rentaltracker.exception.PersistenceException;
 import tech.kood.rentaltracker.exception.ValidationException;
 import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.model.User;
@@ -21,31 +20,7 @@ public class UserService {
 
     }
 
-    public void createUser(String username) {
-        if (userRepository.existsByUsername(username)) {
-            throw new ValidationException("Username already exists");
-        }
-        User user = new User(username);
-        userRepository.save(user);
 
-    }
-
-    public Optional<User> findFirstUser() {
-        return userRepository.findById(1);
-    }
-
-    public User getOrCreateOwner(String username) {
-        Optional<User> existingOwner = findFirstUser();
-
-        if (existingOwner.isPresent()) {
-            return existingOwner.get();
-        }
-        createUser(username);
-        return findFirstUser().orElseThrow(
-                () -> new PersistenceException("Created owner could not be found")
-        );
-
-    }
 
     public User register(String username, String password) {
         UserValidator.validateRegistration(username, password);

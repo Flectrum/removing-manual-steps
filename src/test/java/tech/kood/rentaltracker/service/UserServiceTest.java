@@ -1,21 +1,27 @@
 package tech.kood.rentaltracker.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import tech.kood.rentaltracker.exception.PersistenceException;
 import tech.kood.rentaltracker.exception.ValidationException;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.User;
 import tech.kood.rentaltracker.repository.UserRepository;
@@ -23,8 +29,21 @@ import tech.kood.rentaltracker.repository.impl.UserRepositoryImpl;
 
 public class UserServiceTest {
 
+    @TempDir
+    Path tempDir;
+
+    @BeforeEach
+    void setUp() {
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
+    }
+
+    @AfterEach
+    void cleanup() {
+        AppLogger.setLogFile(Path.of("app.log"));
+    }
+
     @Test
-    void shouldCreateOwnerOnFirstLaunch() {
+    void shouldRegisterMultipleUsers() {
         DatabaseConnection db = new DatabaseConnection("jdbc:sqlite::memory:");
         db.connect();
         try {
@@ -32,15 +51,16 @@ public class UserServiceTest {
             UserRepositoryImpl repository = new UserRepositoryImpl(db.getConnection());
             UserService userService = new UserService(repository);
 
-            User owner = userService.getOrCreateOwner("Alex");
+            User owner = userService.register("Alex", "Abinofsocks");
             assertEquals("Alex", owner.getName());
-            User secondOwner = userService.getOrCreateOwner("David");
-            assertEquals("Alex", secondOwner.getName());
+            User secondOwner = userService.register("David", "Alexisisacat");
+            assertEquals("David", secondOwner.getName());
+            assertNotEquals(owner.getId(), secondOwner.getId());
             try (Statement statement = db.getConnection().createStatement()) {
                 try (ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM users;")) {
 
                     result.next();
-                    assertEquals(1, result.getInt(1));
+                    assertEquals(2, result.getInt(1));
                 }
 
             } catch (SQLException e) {
@@ -54,9 +74,6 @@ public class UserServiceTest {
 
     }
 
-    @TempDir
-    Path tempDir;
-
     @Test
     void shouldRememberOwnerAfterReopeningDatabase() {
         Path dbFile = tempDir.resolve("test.db");
@@ -69,7 +86,7 @@ public class UserServiceTest {
 
             UserService userService = new UserService(repository);
 
-            userService.getOrCreateOwner("Alex");
+            userService.register("Alex", "ThisisAlexis1");
         } finally {
             db.close();
 
@@ -82,13 +99,13 @@ public class UserServiceTest {
 
             UserRepositoryImpl reopenedRepository = new UserRepositoryImpl(reopenDb.getConnection());
             UserService reopenedUserService = new UserService(reopenedRepository);
-            User secondOwner = reopenedUserService.getOrCreateOwner("David");
+            User login = reopenedUserService.login("Alex", "ThisisAlexis1");
 
             Optional<User> savedOwner = reopenedRepository.findByName("Alex");
 
             assertTrue(savedOwner.isPresent());
             assertEquals("Alex", savedOwner.get().getName());
-            assertEquals("Alex", secondOwner.getName());
+            assertEquals("Alex", login.getName());
             try (Statement statement = reopenDb.getConnection().createStatement()) {
                 try (ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM users;")) {
                     result.next();
@@ -104,67 +121,39 @@ public class UserServiceTest {
     }
 
     @Test
-    void createUserShouldThrowValidationException() {
-        Path dbFile = tempDir.resolve("test.db");
-        DatabaseConnection db = new DatabaseConnection("jdbc:sqlite:" + dbFile.toString());
-        try {
-            db.connect();
-            db.initializeDatabase();
+    void shouldRejectNullPasswordHash() {
+        UserRepository userRepository = new UserRepository() {
 
-            UserRepositoryImpl repository = new UserRepositoryImpl(db.getConnection());
+            @Override
+            public User save(User user) {
+                return null;
+            }
 
-            UserService userService = new UserService(repository);
+            @Override
+            public Optional<User> findByName(String name) {
+                return Optional.of(new User("Alex"));
+            }
 
-            userService.createUser("Alex");
-            assertThrows(ValidationException.class, () -> userService.createUser("Alex"));
-        } finally {
-            db.close();
+            @Override
+            public boolean existsByUsername(String username) {
+                return false;
+            }
 
-        }
-    }
+            @Override
+            public Optional<User> findFirstUser() {
+                return Optional.empty();
+            }
 
-    @Test
-    void getOrCreateOwnerShouldThrowPersistenceException() {
-        Path dbFile = tempDir.resolve("test.db");
-        DatabaseConnection db = new DatabaseConnection("jdbc:sqlite:" + dbFile.toString());
-        try {
-            db.connect();
+            @Override
+            public Optional<User> findById(int id) {
+                return Optional.empty();
+            }
+        };
 
-            UserRepository userRepository = new UserRepository() {
+        UserService userService = new UserService(userRepository);
 
+        assertThrows(ValidationException.class, () -> userService.login("Alex", "Theworldiscoming"));
 
-                @Override
-                public User save(User user) {
-                    return null;
-                }
-
-                @Override
-                public Optional<User> findByName(String name) {
-                    return Optional.empty();
-                }
-
-                @Override
-                public boolean existsByUsername(String username) {
-                    return false;
-                }
-
-                @Override
-                public Optional<User> findFirstUser() {
-                    return Optional.empty();
-                }
-
-                @Override
-                public Optional<User> findById(int id) {
-                    return Optional.empty();
-                }
-            };
-
-            UserService userService = new UserService(userRepository);
-
-            assertThrows(PersistenceException.class, () -> userService.getOrCreateOwner("Alex"));
-        } finally {
-            db.close();
-        }
     }
 
     @Test
@@ -324,7 +313,7 @@ public class UserServiceTest {
     }
 
     @Test
-    void shouldRejectMissingPasswordHash() {
+    void shouldRejectBlankPasswordHash() {
         DatabaseConnection db = new DatabaseConnection("jdbc:sqlite::memory:");
 
         try {
@@ -334,9 +323,6 @@ public class UserServiceTest {
             UserRepositoryImpl repository = new UserRepositoryImpl(db.getConnection());
 
             UserService userService = new UserService(repository);
-
-            userService.createUser("Alex");
-            assertThrows(ValidationException.class, () -> userService.login("Alex", "idaviruma"));
 
             User david = new User("David", "");
 
@@ -365,11 +351,45 @@ public class UserServiceTest {
 
             User secondOwner = userService.register("Gerome", "Goodday1238");
 
-            assertNotEquals(firstOwner.getPasswordHash (), secondOwner.getPasswordHash());
-            
+            assertNotEquals(firstOwner.getPasswordHash(), secondOwner.getPasswordHash());
+
         } finally {
             db.close();
         }
     }
 
+    @Test
+    void shouldNeverLogPasswordsOrHashes() throws IOException {
+        Path logFile = tempDir.resolve("auth-test.log");
+        AppLogger.setLogFile(logFile);
+        DatabaseConnection db = new DatabaseConnection("jdbc:sqlite::memory:");
+
+        try {
+            db.connect();
+            db.initializeDatabase();
+
+            UserRepositoryImpl repository = new UserRepositoryImpl(db.getConnection());
+            UserService userService = new UserService(repository);
+
+            String password = "GreatKingEmporer";
+            User mattias = userService.register("mattias", password);
+            userService.login("mattias", password);
+
+            String wrongPassword = "Notmattias";
+            assertThrows(ValidationException.class, () -> userService.login("mattias", wrongPassword));
+
+            String logs = Files.readString(logFile);
+            assertFalse(logs.contains(mattias.getPasswordHash()));
+            assertFalse(logs.contains(password));
+            assertFalse(logs.contains(wrongPassword));
+            assertTrue(logs.contains("user.registered"));
+            assertTrue(logs.contains("user.login "));
+            assertTrue(logs.contains("user.login.failed"));
+
+        } finally {
+            Path defaultLog = Path.of("app.log");
+            AppLogger.setLogFile(defaultLog);
+            db.close();
+        }
+    }
 }

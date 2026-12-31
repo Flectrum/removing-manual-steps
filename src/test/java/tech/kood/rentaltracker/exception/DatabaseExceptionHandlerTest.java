@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteException;
 import tech.kood.rentaltracker.enums.ItemStatus;
 import tech.kood.rentaltracker.enums.RentalStatus;
+import tech.kood.rentaltracker.infrastructure.AppLogger;
 import tech.kood.rentaltracker.infrastructure.DatabaseConnection;
 import tech.kood.rentaltracker.model.Item;
 import tech.kood.rentaltracker.model.Rental;
@@ -17,7 +18,7 @@ import tech.kood.rentaltracker.repository.UserRepository;
 import tech.kood.rentaltracker.repository.impl.ItemRepositoryImpl;
 import tech.kood.rentaltracker.repository.impl.RentalRepositoryImpl;
 import tech.kood.rentaltracker.repository.impl.UserRepositoryImpl;
-
+import tech.kood.rentaltracker.TestUsers;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -40,10 +41,10 @@ class DatabaseExceptionHandlerTest {
     User renterFromDb;
     Item itemFromDb;
 
-
     @BeforeEach
     void setUp() {
         String temp = tempDir.resolve("test.db").toString();
+        AppLogger.setLogFile(tempDir.resolve("test.log"));
         databaseConnection = new DatabaseConnection("jdbc:sqlite:" + temp);
         databaseConnection.connect();
         connection = databaseConnection.getConnection();
@@ -51,9 +52,9 @@ class DatabaseExceptionHandlerTest {
         userRepository = new UserRepositoryImpl(connection);
         itemRepository = new ItemRepositoryImpl(connection);
         rentalRepository = new RentalRepositoryImpl(connection);
-        User owner = new User("Owner");
+        User owner = new User("Owner", TestUsers.PASSWORD_HASH);
         ownerFromDb = userRepository.save(owner);
-        User renter = new User("Renter");
+        User renter = new User("Renter", TestUsers.PASSWORD_HASH);
         renterFromDb = userRepository.save(renter);
         Item item = new Item(ownerFromDb, "item", "description", 5);
         item.setStatus(ItemStatus.AVAILABLE);
@@ -64,24 +65,29 @@ class DatabaseExceptionHandlerTest {
     @AfterEach
     void clear() {
         databaseConnection.close();
+        AppLogger.setLogFile(Path.of("app.log"));
     }
 
     @Test
     void handleMustReturnConstraintViolationExceptionWhenErrorCodeIs2067() throws SQLException {
-        User user = new User("User");
-        String query = "INSERT INTO users(username) values (?)";
-        try (PreparedStatement statement =
-                     connection.prepareStatement(query)) {
+        User user = new User("User", TestUsers.PASSWORD_HASH);
+        String query = "INSERT INTO users(username, password) values (?, ?)";
+        try (PreparedStatement statement = connection.prepareStatement(query)) {
             statement.setString(1, user.getName());
+            statement.setString(2, TestUsers.PASSWORD_HASH);
             statement.executeUpdate();
             SQLiteException exception = assertThrows(SQLiteException.class, () -> {
                 try (PreparedStatement statement1 = connection.prepareStatement(query)) {
                     statement1.setString(1, user.getName());
+                    statement1.setString(2, TestUsers.PASSWORD_HASH);
                     statement1.executeUpdate();
                 }
             });
 
-            assertInstanceOf(ConstraintViolationException.class, DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
+            assertEquals(2067, exception.getResultCode().code);
+
+            assertInstanceOf(ConstraintViolationException.class,
+                    DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
         }
 
     }
@@ -89,15 +95,18 @@ class DatabaseExceptionHandlerTest {
     @Test
     void handleMustReturnConstraintViolationExceptionWhenErrorCodeIs1299() throws SQLException {
         User user = new User(null);
-        String query = "INSERT INTO users(username) values (?)";
+        String query = "INSERT INTO users(username, password) values (?,?)";
         SQLiteException exception = assertThrows(SQLiteException.class, () -> {
             try (PreparedStatement statement1 = connection.prepareStatement(query)) {
                 statement1.setString(1, user.getName());
+                statement1.setString(2, TestUsers.PASSWORD_HASH);
                 statement1.executeUpdate();
             }
         });
 
-        assertInstanceOf(ConstraintViolationException.class, DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
+        assertEquals(1299, exception.getResultCode().code);
+        assertInstanceOf(ConstraintViolationException.class,
+                DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
     }
 
     @Test
@@ -115,11 +124,11 @@ class DatabaseExceptionHandlerTest {
             statement.setString(4, rental.getEndTime().format(FORMATTER));
             SQLiteException exception = assertThrows(SQLiteException.class, statement::executeUpdate);
             assertEquals(787, exception.getResultCode().code);
+            assertInstanceOf(ConstraintViolationException.class,
+                    DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
 
-            assertInstanceOf(ConstraintViolationException.class, DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
         }
     }
-
 
     @Test
     void handleMustReturnConstraintViolationExceptionWhenErrorCodeIs275() throws SQLException {
@@ -138,7 +147,9 @@ class DatabaseExceptionHandlerTest {
             statement.setInt(2, rentalFromDb.getId());
             SQLiteException exception = assertThrows(SQLiteException.class, statement::executeUpdate);
             assertEquals(275, exception.getResultCode().code);
-            assertInstanceOf(ConstraintViolationException.class, DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
+            assertInstanceOf(ConstraintViolationException.class,
+                    DatabaseExceptionHandler.handle(exception, "test", exception.getMessage()));
+
         }
     }
 }
