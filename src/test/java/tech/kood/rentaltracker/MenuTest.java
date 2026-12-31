@@ -70,7 +70,7 @@ class MenuTest {
 
     @Test
     void userRegisteredSuccessfully() {
-        String input = "2\nBob\ntest\n5";
+        String input = "8\nBob\ntest\n5";
         String actualOutput = getOutput(input);
         assertTrue(actualOutput.contains("Registered successfully"));
     }
